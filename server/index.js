@@ -388,10 +388,8 @@ function dailyStopActive(now = Date.now()) {
 export function classifySimklResponse(status, body, headers = {}) {
   const code = Number(status) || 0;
   let err = "";
-  let desc = "";
   if (body && typeof body === "object" && !Array.isArray(body)) {
     err = String(body.error || "").trim().toLowerCase();
-    desc = String(body.error_description || body.message || "");
   }
   const retryRaw =
     headers["retry-after"] ||
