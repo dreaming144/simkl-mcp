@@ -1944,8 +1944,6 @@ function validateArgs(tool, args) {
 
 /** Mass-edit threshold: agents must get an extra explicit ack at/above this (counted over nested leaves). */
 const MASS_EDIT_THRESHOLD = 10;
-/** A whole show / whole season with no explicit episode list can't be counted: treat as a mass edit. */
-const UNBOUNDED_WEIGHT = MASS_EDIT_THRESHOLD;
 const PREVIEW_MAX_ITEMS = 10;
 
 const DESTRUCTIVE_TOOLS = new Set([
@@ -2046,7 +2044,7 @@ function validateItemArray(key, arr, spec) {
           throw new ArgError("INVALID_INPUT", `${sat}.number must be an integer >= 0.`);
         }
         if (s.episodes === undefined) {
-          w += UNBOUNDED_WEIGHT;
+          w += MASS_EDIT_THRESHOLD;
           whole += 1;
           parts.push(`S${s.number}: ENTIRE SEASON`);
           return;
@@ -2066,7 +2064,7 @@ function validateItemArray(key, arr, spec) {
       });
       detail = ` — ${parts.slice(0, 6).join("; ")}${parts.length > 6 ? "; …" : ""}`;
     } else if (spec.history && (key === "shows" || key === "anime")) {
-      w = UNBOUNDED_WEIGHT;
+      w = MASS_EDIT_THRESHOLD;
       whole += 1;
       detail = " — ENTIRE SHOW (all seasons/episodes)";
     }
