@@ -976,7 +976,7 @@ const TOOLS = [
     name: "simkl_get_all_items",
     annotations: { readOnlyHint: true },
     description:
-      "GET /sync/all-items/{type}/{status}. type: movies|shows|anime|all. status defaults to all (watching|plantowatch|hold|completed|dropped|all). Optional date_from (ISO). Call simkl_get_activities first. Requires Bearer. Expensive — do not poll.",
+      "GET /sync/all-items/{type}/{status}. type: movies|shows|anime|all. status defaults to all (watching|plantowatch|hold|completed|dropped|all). Optional date_from (ISO). extended accepts full|full_anime_seasons|simkl_ids_only|ids_only|full_seasons_tmdb, comma-combinable (e.g. full,full_seasons_tmdb); full_seasons_tmdb adds ext_ids (split TMDB/MAL entries) and per-episode TMDB numbers. Responses are returned unchanged. Call simkl_get_activities first. Requires Bearer. Expensive — do not poll.",
     inputSchema: {
       type: "object",
       properties: {
@@ -988,7 +988,10 @@ const TOOLS = [
         date_from: { type: "string", description: "ISO datetime lower bound" },
         extended: {
           type: "string",
-          enum: ["full", "full_anime_seasons", "simkl_ids_only", "ids_only"],
+          enum: ["full", "full_anime_seasons", "simkl_ids_only", "ids_only", "full_seasons_tmdb"],
+          enumSeparator: ",",
+          description:
+            "Comma-combinable. full_seasons_tmdb adds ext_ids (split TMDB/MAL entries) and per-episode TMDB numbers.",
         },
         next_watch_info: { type: "string", enum: ["yes"] },
         debugLimit: { type: "string", enum: ["user", "app"] },
@@ -1081,7 +1084,7 @@ const TOOLS = [
     name: "simkl_get_tv",
     annotations: { readOnlyHint: true },
     description:
-      "GET /tv/{id} — Cloudflare-cached catalog. NO Authorization. Needs client_id only.",
+      "GET /tv/{id} — Cloudflare-cached catalog. NO Authorization. Needs client_id only. Responses are returned unchanged and include ext_ids (external ids such as split TMDB/MAL season and episode mappings) when present.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1096,7 +1099,7 @@ const TOOLS = [
     name: "simkl_get_anime",
     annotations: { readOnlyHint: true },
     description:
-      "GET /anime/{id} — Cloudflare-cached catalog. NO Authorization. Needs client_id only.",
+      "GET /anime/{id} — Cloudflare-cached catalog. NO Authorization. Needs client_id only. Responses are returned unchanged and include ext_ids (external ids such as split TMDB/MAL season and episode mappings) when present.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1111,7 +1114,7 @@ const TOOLS = [
     name: "simkl_get_tv_episodes",
     annotations: { readOnlyHint: true },
     description:
-      "GET /tv/episodes/{id} — Cloudflare-cached. NO Authorization.",
+      "GET /tv/episodes/{id} — Cloudflare-cached. NO Authorization. Each episode keeps its per-episode tmdb block ({season, episode} or null) unchanged.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1125,7 +1128,7 @@ const TOOLS = [
     name: "simkl_get_anime_episodes",
     annotations: { readOnlyHint: true },
     description:
-      "GET /anime/episodes/{id} — Cloudflare-cached. NO Authorization.",
+      "GET /anime/episodes/{id} — Cloudflare-cached. NO Authorization. Each episode keeps its per-episode tmdb block ({season, episode} or null) unchanged.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1191,7 +1194,7 @@ const TOOLS = [
     name: "simkl_add_history",
     annotations: { readOnlyHint: false, destructiveHint: false },
     description:
-      "WRITE: POST /sync/history — mark watched. Items may nest seasons[].episodes[]; nested episodes count toward the mass-edit threshold; a show without seasons counts as a mass edit. TWO-PHASE GATE: the first call returns a preview + single-use confirmToken and sends nothing; show the preview to the user, and only after they say yes call again with the same arguments + confirmToken + the named flags. Flags: userConfirmed (+ massEditConfirmed). Serialize writes (≥1.05s). Requires Bearer + media:write.",
+      "WRITE: POST /sync/history — mark watched. Items may nest seasons[].episodes[]; nested episodes count toward the mass-edit threshold; a show without seasons counts as a mass edit. Per-item flag use_tmdb_seasons (shows/anime only): season/episode numbers are TMDB numbering and the item must carry ids.tmdb. TWO-PHASE GATE: the first call returns a preview + single-use confirmToken and sends nothing; show the preview to the user, and only after they say yes call again with the same arguments + confirmToken + the named flags. Flags: userConfirmed (+ massEditConfirmed). Serialize writes (≥1.05s). Requires Bearer + media:write.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1217,7 +1220,7 @@ const TOOLS = [
     name: "simkl_remove_history",
     annotations: { readOnlyHint: false, destructiveHint: true },
     description:
-      "DESTRUCTIVE WRITE: POST /sync/history/remove — un-watch / remove history (a show without seasons removes ALL its history). TWO-PHASE GATE: the first call returns a preview + single-use confirmToken and sends nothing; show the preview to the user, and only after they say yes call again with the same arguments + confirmToken + the named flags. Flags: userConfirmed + deleteConfirmed (+ massEditConfirmed). Requires Bearer + media:write.",
+      "DESTRUCTIVE WRITE: POST /sync/history/remove — un-watch / remove history (a show without seasons removes ALL its history). Per-item flag use_tmdb_seasons (shows/anime only): season/episode numbers are TMDB numbering and the item must carry ids.tmdb. TWO-PHASE GATE: the first call returns a preview + single-use confirmToken and sends nothing; show the preview to the user, and only after they say yes call again with the same arguments + confirmToken + the named flags. Flags: userConfirmed + deleteConfirmed (+ massEditConfirmed). Requires Bearer + media:write.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1923,7 +1926,11 @@ function validateArgs(tool, args) {
       errors.push(`${k} must be of type ${types.join("|")}`);
       continue;
     }
-    if (def.enum && !def.enum.includes(v)) errors.push(`${k} must be one of: ${def.enum.join(", ")}`);
+    if (def.enum) {
+      const parts =
+        def.enumSeparator && typeof v === "string" ? v.split(def.enumSeparator).map((p) => p.trim()) : [v];
+      if (!parts.every((p) => def.enum.includes(p))) errors.push(`${k} must be one of: ${def.enum.join(", ")}`);
+    }
     if (typeof v === "number") {
       if (def.minimum != null && v < def.minimum) errors.push(`${k} must be >= ${def.minimum}`);
       if (def.maximum != null && v > def.maximum) errors.push(`${k} must be <= ${def.maximum}`);
@@ -1998,7 +2005,7 @@ function itemLabel(it) {
   return `${title}${year}${ids ? ` [${ids}]` : ""}`;
 }
 
-const KNOWN_ITEM_FIELDS = new Set(["title", "year", "ids", "rating", "rated_at", "watched_at", "seasons", "to", "season", "number", "show"]);
+const KNOWN_ITEM_FIELDS = new Set(["title", "year", "ids", "rating", "rated_at", "watched_at", "seasons", "to", "season", "number", "show", "use_tmdb_seasons"]);
 
 /**
  * Validate one array of items; returns {weight, lines, whole}. Throws ArgError(INVALID_INPUT).
@@ -2026,6 +2033,25 @@ function validateItemArray(key, arr, spec) {
     }
     if (spec.rating && (!Number.isInteger(it.rating) || it.rating < 1 || it.rating > 10)) {
       throw new ArgError("INVALID_INPUT", `${at}.rating must be an integer 1-10.`);
+    }
+    if (it.use_tmdb_seasons !== undefined) {
+      if (typeof it.use_tmdb_seasons !== "boolean") {
+        throw new ArgError("INVALID_INPUT", `${at}.use_tmdb_seasons must be a boolean.`);
+      }
+      if (it.use_tmdb_seasons) {
+        if (!spec.history || (key !== "shows" && key !== "anime")) {
+          throw new ArgError(
+            "INVALID_INPUT",
+            `${at}.use_tmdb_seasons is only supported on shows/anime items of simkl_add_history / simkl_remove_history.`
+          );
+        }
+        const tmdb = isPlainObject(it.ids) ? it.ids.tmdb : undefined;
+        const hasTmdb =
+          (typeof tmdb === "string" && tmdb.trim() !== "") || (typeof tmdb === "number" && Number.isFinite(tmdb));
+        if (!hasTmdb) {
+          throw new ArgError("INVALID_INPUT", `${at}.use_tmdb_seasons requires a non-empty ids.tmdb.`);
+        }
+      }
     }
     let w = 1;
     let detail = "";
@@ -2073,8 +2099,9 @@ function validateItemArray(key, arr, spec) {
     }
     const extra = Object.keys(it).filter((k) => !KNOWN_ITEM_FIELDS.has(k));
     const rating = spec.rating ? ` → rating ${it.rating}` : "";
+    const tmdbNote = it.use_tmdb_seasons === true ? " [TMDB numbering: use_tmdb_seasons]" : "";
     lines.push(
-      `${key}: ${itemLabel(key === "episodes" && !itemIdentified(it) ? it.show : it)}${rating}${detail}${
+      `${key}: ${itemLabel(key === "episodes" && !itemIdentified(it) ? it.show : it)}${rating}${detail}${tmdbNote}${
         extra.length ? ` (extra fields: ${extra.slice(0, 5).join(",")})` : ""
       }`
     );

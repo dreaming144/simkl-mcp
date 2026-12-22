@@ -140,7 +140,7 @@ Auth column = what `server/index.js` sends. **none** = no `Authorization` header
 | `simkl_rate_limit_status` | none | Local limiter state (no HTTP) |
 | `simkl_get_settings` | Bearer | `GET /users/settings` |
 | `simkl_get_activities` | Bearer | Sync gate |
-| `simkl_get_all_items` | Bearer | After activities |
+| `simkl_get_all_items` | Bearer | After activities; `extended` comma-combinable incl. `full_seasons_tmdb` (adds `ext_ids`, per-episode `tmdb`) |
 | `simkl_get_playback` | Bearer | Paused sessions; optional `type` |
 | `simkl_get_ratings` | Bearer | `GET /sync/ratings/{type}/{rating}` |
 | `simkl_watched` | Bearer | Lookup POST (`items[]`); **not** a mutation |
@@ -160,8 +160,8 @@ Auth column = what `server/index.js` sends. **none** = no `Authorization` header
 | `simkl_get_user_stats` | Bearer | Live stats |
 | `simkl_get_recently_watched_background` | Bearer | Docs say public; V2 needs token |
 | `simkl_add_to_list` | Bearer | Write; two-phase gate: `confirmToken` + `userConfirmed` (+ mass) |
-| `simkl_add_history` | Bearer | Write; two-phase gate: `confirmToken` + `userConfirmed` (+ mass) |
-| `simkl_remove_history` | Bearer | Destructive; `confirmToken` + user + `deleteConfirmed` (+ mass) |
+| `simkl_add_history` | Bearer | Write; two-phase gate: `confirmToken` + `userConfirmed` (+ mass); per-item `use_tmdb_seasons` |
+| `simkl_remove_history` | Bearer | Destructive; `confirmToken` + user + `deleteConfirmed` (+ mass); per-item `use_tmdb_seasons` |
 | `simkl_add_ratings` | Bearer | Write; two-phase gate: `confirmToken` + `userConfirmed` (+ mass) |
 | `simkl_remove_ratings` | Bearer | Destructive; `confirmToken` + user + `deleteConfirmed` (+ mass) |
 | `simkl_delete_playback` | Bearer | Destructive; `confirmToken` + user + `deleteConfirmed` |
