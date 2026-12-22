@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `simkl_get_all_items`: `extended` accepts `full_seasons_tmdb` and comma-combined values (e.g. `full,full_seasons_tmdb`); `full_seasons_tmdb` adds `ext_ids` (split TMDB/MAL entries) and per-episode TMDB numbers. Responses (including `ext_ids` and per-episode `tmdb`) are passed through unchanged.
+- `simkl_add_history` / `simkl_remove_history`: per-item `use_tmdb_seasons` boolean (shows/anime only, requires `ids.tmdb`) marks season/episode numbers as TMDB numbering; previews call it out and the flag is forwarded unchanged.
+
 ## 0.1.2
 
 Publish-prep release (plugin name unified as `simkl-mcp`).
